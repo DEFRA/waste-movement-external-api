@@ -28,7 +28,12 @@ export default {
       'node-fetch', // Supports ESM only
       'uuid',
       '@defra/waste-movement-utils',
-      '@joi/date' // Supports ESM only
+      '@joi/date', // Supports ESM only
+      // Supports ESM only, as do these dependencies of it
+      '@defra/hapi-auth-oidc',
+      'openid-client',
+      'oauth4webapi',
+      'jose'
     ].join('|')}/)`
   ]
 }
