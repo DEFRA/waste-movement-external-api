@@ -88,60 +88,84 @@ const logBetaRequest = (request, submittingOrganisation, statusCode) => {
   )
 }
 
-export const proxyWasteMovementBackend = async (request, h) => {
-  const { path, payload } = request
-  const organisationId =
-    request.submittingOrganisation?.defraCustomerOrganisationId
-  const organisationName =
-    request.submittingOrganisation?.defraCustomerOrganisationName
-  const clientName = getClientName()
-  const headers = {
-    ...(organisationId && { [ORGANISATION_ID_HEADER]: organisationId }),
-    ...(organisationId &&
-      organisationName && {
-        [ORGANISATION_NAME_HEADER]: encodeURIComponent(organisationName)
-      }),
-    ...(clientName && { [CLIENT_NAME_HEADER]: encodeURIComponent(clientName) })
-  }
-
-  try {
-    const backendResponse = await httpClients.wasteMovement.post(
-      path,
-      payload,
-      headers
-    )
-
-    logBetaRequest(
-      request,
-      request.submittingOrganisation,
-      backendResponse?.statusCode
-    )
-
-    const res = h.response(backendResponse?.payload)
-
-    res.code(backendResponse?.statusCode)
-
-    for (const [key, value] of Object.entries(backendResponse?.headers || {})) {
-      headersToPassThrough.forEach((allowedKey) => {
-        if (allowedKey.toLowerCase() === key.toLowerCase()) {
-          res.header(key, value)
-        }
+/**
+ * Builds a handler that proxies a beta request to a movement service: the
+ * path and payload unchanged, plus the organisation and client headers above.
+ * @param {string} serviceClient - Key of the service's client in httpClients,
+ *   looked up per request so tests can mock it
+ * @param {string} serviceName - The service's name, for error logs
+ */
+const createMovementProxy =
+  (serviceClient, serviceName) => async (request, h) => {
+    const { path, payload } = request
+    const organisationId =
+      request.submittingOrganisation?.defraCustomerOrganisationId
+    const organisationName =
+      request.submittingOrganisation?.defraCustomerOrganisationName
+    const clientName = getClientName()
+    const headers = {
+      ...(organisationId && { [ORGANISATION_ID_HEADER]: organisationId }),
+      ...(organisationId &&
+        organisationName && {
+          [ORGANISATION_NAME_HEADER]: encodeURIComponent(organisationName)
+        }),
+      ...(clientName && {
+        [CLIENT_NAME_HEADER]: encodeURIComponent(clientName)
       })
     }
 
-    return res
-  } catch (error) {
-    const statusCode = error.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR
+    try {
+      const backendResponse = await httpClients[serviceClient].post(
+        path,
+        payload,
+        headers
+      )
 
-    logger.error(
-      { err: error, path, apiCode: maskApiCode(getApiCode(request)) },
-      'Waste Movement Backend Service Error'
-    )
-    logBetaRequest(request, request.submittingOrganisation, statusCode)
+      logBetaRequest(
+        request,
+        request.submittingOrganisation,
+        backendResponse?.statusCode
+      )
 
-    return boomify(error, {
-      statusCode,
-      override: false
-    })
+      const res = h.response(backendResponse?.payload)
+
+      res.code(backendResponse?.statusCode)
+
+      for (const [key, value] of Object.entries(
+        backendResponse?.headers || {}
+      )) {
+        headersToPassThrough.forEach((allowedKey) => {
+          if (allowedKey.toLowerCase() === key.toLowerCase()) {
+            res.header(key, value)
+          }
+        })
+      }
+
+      return res
+    } catch (error) {
+      const statusCode = error.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR
+
+      logger.error(
+        { err: error, path, apiCode: maskApiCode(getApiCode(request)) },
+        `${serviceName} Service Error`
+      )
+      logBetaRequest(request, request.submittingOrganisation, statusCode)
+
+      return boomify(error, {
+        statusCode,
+        override: false
+      })
+    }
   }
-}
+
+/** beta-1 and beta-2: waste-movement-backend */
+export const proxyWasteMovementBackend = createMovementProxy(
+  'wasteMovement',
+  'Waste Movement Backend'
+)
+
+/** beta-3 onwards: waste-movement-api */
+export const proxyWasteMovementApi = createMovementProxy(
+  'wasteMovementApi',
+  'Waste Movement API'
+)

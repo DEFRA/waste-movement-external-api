@@ -1,8 +1,10 @@
 /**
- * Header carrying the caller's apiCode on beta-2 routes. RoW and beta-1
+ * Header carrying the caller's apiCode on beta-2 and later routes. RoW and beta-1
  * routes still carry it in the request body.
  */
 export const API_CODE_HEADER = 'x-api-code'
+
+const API_CODE_HEADER_VERSIONS = ['beta-2', 'beta-3']
 
 export const API_CODE_MISSING_MESSAGE = 'The x-api-code header is required'
 export const API_CODE_INVALID_MESSAGE =
@@ -10,16 +12,18 @@ export const API_CODE_INVALID_MESSAGE =
 
 /**
  * Whether the route takes the apiCode as a credential in the x-api-code
- * header (beta-2), rather than as a body field.
+ * header (beta-2 and later), rather than as a body field.
  * @param {Object} request - Hapi request
  * @returns {boolean}
  */
 export const usesApiCodeHeader = (request) =>
-  request.path.startsWith('/beta-2/')
+  API_CODE_HEADER_VERSIONS.some((version) =>
+    request.path.startsWith(`/${version}/`)
+  )
 
 /**
- * Returns the caller's apiCode: the x-api-code header on beta-2 routes, the
- * request body everywhere else. beta-2 never reads the body, so a client that
+ * Returns the caller's apiCode: the x-api-code header on beta-2 and later
+ * routes, the request body everywhere else. Those never read the body, so a client that
  * still sends apiCode there gets a 401 for the missing header.
  * @param {Object} request - Hapi request (header names are lower-cased)
  * @returns {string|undefined}

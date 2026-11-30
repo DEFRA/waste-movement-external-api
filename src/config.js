@@ -165,6 +165,12 @@ const config = convict({
       default: 'https://waste-movement-backend.dev.cdp-int.defra.cloud',
       env: 'WASTE_MOVEMENT_SERVICE_URL'
     },
+    wasteMovementApi: {
+      doc: 'Waste Movement API URL (beta-3 onwards)',
+      format: String,
+      default: 'https://waste-movement-api.dev.cdp-int.defra.cloud',
+      env: 'WASTE_MOVEMENT_API_SERVICE_URL'
+    },
     wasteOrganisation: {
       doc: 'Waste Organisation Service URL',
       format: String,
@@ -216,6 +222,7 @@ const overrideConfig = {
   services: {
     wasteTracking: `https://waste-tracking-id-backend.${config.get('cdpEnvironment')}.cdp-int.defra.cloud`,
     wasteMovement: `https://waste-movement-backend.${config.get('cdpEnvironment')}.cdp-int.defra.cloud`,
+    wasteMovementApi: `https://waste-movement-api.${config.get('cdpEnvironment')}.cdp-int.defra.cloud`,
     wasteOrganisation: `https://waste-organisation-backend.${config.get('cdpEnvironment')}.cdp-int.defra.cloud`,
     softwareProviderDetails: `https://dwt-client-sync.${config.get('cdpEnvironment')}.cdp-int.defra.cloud`
   },
