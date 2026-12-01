@@ -7,5 +7,6 @@ import { config } from '../../config.js'
 export function generateAuthHeader() {
   const username = config.get('serviceAuth.username')
   const password = config.get('serviceAuth.password')
-  return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`
+  const credentials = `${username}:${password}`
+  return `Basic ${Buffer.from(credentials).toString('base64')}`
 }
