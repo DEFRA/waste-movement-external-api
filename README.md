@@ -132,6 +132,10 @@ To run the UAT pack against the stack, set `COGNITO_OAUTH_BASE_URL=http://localh
 
 For detailed JWT authentication testing instructions, see [JWT_AUTHENTICATION_TESTING.md](./JWT_AUTHENTICATION_TESTING.md).
 
+### Calls to dwt-client-sync
+
+The API looks up each client's name in dwt-client-sync. It calls with basic auth, or with a CDP STS token when `DWT_CLIENT_SYNC_STS_AUDIENCE` is set (to `dwt-client-sync`). Each environment sets it in cdp-app-config, once dwt-client-sync there accepts STS tokens from `waste-movement-external-api`. Locally, the shared compose's STS stub (`aws-sts-stub`) issues the tokens.
+
 ## API Endpoints
 
 The API provides endpoints for:

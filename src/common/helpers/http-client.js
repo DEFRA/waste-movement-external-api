@@ -2,6 +2,8 @@ import Wreck from '@hapi/wreck'
 import { config } from '../../config.js'
 import { withTraceId } from '@defra/hapi-tracing'
 import { withClientId, CLIENT_ID_HEADER } from './client-context.js'
+import { generateAuthHeader } from './service-auth-header.js'
+import { clientSyncAuthHeader } from './client-sync-auth-header.js'
 
 /**
  * Base configuration for the HTTP clients
@@ -13,16 +15,6 @@ const defaultConfig = {
   headers: {
     'Content-Type': 'application/json'
   }
-}
-
-/**
- * Generates Basic auth header from service credentials
- * @returns {string} Basic auth header value
- */
-function generateAuthHeader() {
-  const username = config.get('serviceAuth.username')
-  const password = config.get('serviceAuth.password')
-  return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`
 }
 
 /**
@@ -87,9 +79,15 @@ async function makeRequest(options, httpClient) {
  * Creates a service-specific client
  * @param {string} baseUrl - Base URL for the service
  * @param httpClient - used for mocking in tests
+ * @param {() => string | Promise<string>} [authHeader] - Gives the
+ * Authorization header for each request. Basic auth unless given
  * @returns {Object} Service client
  */
-function createServiceClient(baseUrl, httpClient) {
+function createServiceClient(
+  baseUrl,
+  httpClient,
+  authHeader = generateAuthHeader
+) {
   return {
     /**
      * Make a GET request
@@ -104,7 +102,7 @@ function createServiceClient(baseUrl, httpClient) {
           method: 'GET',
           headers: {
             ...headers,
-            Authorization: generateAuthHeader()
+            Authorization: await authHeader()
           }
         },
         httpClient
@@ -126,7 +124,7 @@ function createServiceClient(baseUrl, httpClient) {
           payload,
           headers: {
             ...headers,
-            Authorization: generateAuthHeader()
+            Authorization: await authHeader()
           }
         },
         httpClient
@@ -148,7 +146,7 @@ function createServiceClient(baseUrl, httpClient) {
           payload,
           headers: {
             ...headers,
-            Authorization: generateAuthHeader()
+            Authorization: await authHeader()
           }
         },
         httpClient
@@ -169,8 +167,11 @@ const httpClients = {
   wasteOrganisation: createServiceClient(
     config.get('services.wasteOrganisation')
   ),
+  // DWT Client Sync, which accepts STS tokens as well as basic auth
   softwareProviderDetails: createServiceClient(
-    config.get('services.softwareProviderDetails')
+    config.get('services.softwareProviderDetails'),
+    undefined,
+    clientSyncAuthHeader
   )
 }
 
