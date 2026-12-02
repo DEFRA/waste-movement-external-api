@@ -37,8 +37,23 @@ describe('#clientSyncAuthHeader', () => {
       await expect(clientSyncAuthHeader()).resolves.toBe('Bearer a-token')
       expect(WebIdentityTokenProvider).toHaveBeenCalledWith({
         audience: ['dwt-client-sync'],
-        earlyRefreshMs: 30_000
+        earlyRefreshMs: 30_000,
+        stsClient: expect.anything()
       })
+    })
+
+    it('should give up on STS quickly, rather than hold up requests', async () => {
+      await clientSyncAuthHeader()
+
+      const [{ stsClient }] = WebIdentityTokenProvider.mock.calls[0]
+      await expect(
+        stsClient.config.requestHandler.configProvider
+      ).resolves.toEqual(
+        expect.objectContaining({
+          requestTimeout: 3000,
+          connectionTimeout: 1000
+        })
+      )
     })
 
     it('should reuse the token provider, which caches the token', async () => {

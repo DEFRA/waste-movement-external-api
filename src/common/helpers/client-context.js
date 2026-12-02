@@ -113,13 +113,15 @@ export const clientContext = {
           ) {
             store.set('clientName', cached.clientName)
           } else {
-            const details = await httpClients.softwareProviderDetails
-              .get(`/clients/${serviceName}/${clientId}`)
-              .then(({ payload }) => payload)
+            const { statusCode, payload: details } =
+              await httpClients.softwareProviderDetails.get(
+                `/clients/${serviceName}/${clientId}`
+              )
 
             if (!details?.clientName) {
+              // The status code says why, e.g. a 401 when an STS token was refused
               request.logger.error(
-                `No clientName in response for clientId ${clientId}`
+                `No clientName in response for clientId ${clientId} (status ${statusCode})`
               )
             } else {
               store.set('clientName', details.clientName)

@@ -1,3 +1,4 @@
+import { STSClient } from '@aws-sdk/client-sts'
 import { WebIdentityTokenProvider } from '@defra/hapi-auth-oidc'
 
 import { config } from '../../config.js'
@@ -31,7 +32,12 @@ export async function clientSyncAuthHeader() {
 
   tokenProvider ??= new WebIdentityTokenProvider({
     audience: [audience],
-    earlyRefreshMs
+    earlyRefreshMs,
+    // Short timeouts, as requests needing a client name wait on the token, and
+    // the HTTP client's timeout doesn't cover this call
+    stsClient: new STSClient({
+      requestHandler: { requestTimeout: 3000, connectionTimeout: 1000 }
+    })
   })
   logger ??= (await import('./logging/logger.js')).createLogger()
 
