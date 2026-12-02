@@ -14,6 +14,13 @@ import {
   createReceipt as createReceiptBeta2,
   createUndeliveredReceipt as createUndeliveredReceiptBeta2
 } from '../routes/beta-2/create-receipt.js'
+import { createMovement as createMovementBeta3 } from '../routes/beta-3/create-movement.js'
+import { createCollection as createCollectionBeta3 } from '../routes/beta-3/create-collection.js'
+import { createDelivery as createDeliveryBeta3 } from '../routes/beta-3/create-delivery.js'
+import {
+  createReceipt as createReceiptBeta3,
+  createUndeliveredReceipt as createUndeliveredReceiptBeta3
+} from '../routes/beta-3/create-receipt.js'
 import { createReceiptMovement } from '../routes/create-receipt-movement.js'
 import { updateReceiptMovement } from '../routes/update-receipt-movement.js'
 import { getEwcCodes } from '../routes/reference-data/get-ewc-codes.js'
@@ -67,6 +74,31 @@ jest.mock('../routes/beta-2/create-delivery.js', () => ({
   }
 }))
 jest.mock('../routes/beta-2/create-receipt.js', () => ({
+  createUndeliveredReceipt: {
+    method: 'POST',
+    path: '/receipts'
+  },
+  createReceipt: {
+    method: 'POST',
+    path: '/deliveries/{deliveryId}/receipt'
+  }
+}))
+jest.mock('../routes/beta-3/create-movement.js', () => ({
+  createMovement: { method: 'POST', path: '/movements' }
+}))
+jest.mock('../routes/beta-3/create-collection.js', () => ({
+  createCollection: {
+    method: 'POST',
+    path: '/movements/{movementId}/collection'
+  }
+}))
+jest.mock('../routes/beta-3/create-delivery.js', () => ({
+  createDelivery: {
+    method: 'POST',
+    path: '/deliveries'
+  }
+}))
+jest.mock('../routes/beta-3/create-receipt.js', () => ({
   createUndeliveredReceipt: {
     method: 'POST',
     path: '/receipts'
@@ -225,6 +257,24 @@ describe('router plugin', () => {
         createDeliveryBeta2,
         createReceiptBeta2,
         createUndeliveredReceiptBeta2
+      ])
+    })
+
+    it('registers the beta-3 route(s) under /beta-3', async () => {
+      config.get.mockReturnValue('beta-3')
+      const { server, registeredPlugins, subServers } = createMockServer()
+
+      await router.plugin.register(server, {})
+
+      const [{ registration, options }] = registeredPlugins
+      expect(registration.plugin.name).toBe('router-beta-3')
+      expect(options).toEqual({ routes: { prefix: '/beta-3' } })
+      expect(subServers[0].route).toHaveBeenCalledWith([
+        createMovementBeta3,
+        createCollectionBeta3,
+        createDeliveryBeta3,
+        createReceiptBeta3,
+        createUndeliveredReceiptBeta3
       ])
     })
 

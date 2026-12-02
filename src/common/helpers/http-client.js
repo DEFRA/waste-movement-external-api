@@ -163,6 +163,9 @@ function createServiceClient(baseUrl, httpClient) {
 const httpClients = {
   wasteTracking: createServiceClient(config.get('services.wasteTracking')),
   wasteMovement: createServiceClient(config.get('services.wasteMovement')),
+  wasteMovementApi: createServiceClient(
+    config.get('services.wasteMovementApi')
+  ),
   wasteOrganisation: createServiceClient(
     config.get('services.wasteOrganisation')
   ),

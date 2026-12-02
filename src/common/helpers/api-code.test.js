@@ -14,6 +14,16 @@ describe('getApiCode', () => {
     ).toEqual(headerApiCode)
   })
 
+  it('reads the x-api-code header on beta-3 routes', () => {
+    expect(
+      getApiCode({
+        path: '/beta-3/movements',
+        headers: { [API_CODE_HEADER]: headerApiCode },
+        payload: { apiCode: bodyApiCode }
+      })
+    ).toEqual(headerApiCode)
+  })
+
   it('does not read apiCode from the body on beta-2 routes', () => {
     expect(
       getApiCode({
