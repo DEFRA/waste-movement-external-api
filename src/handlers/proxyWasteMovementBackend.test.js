@@ -22,6 +22,9 @@ jest.mock('../common/helpers/http-client.js', () => ({
     },
     wasteMovement: {
       post: jest.fn()
+    },
+    wasteMovementApi: {
+      post: jest.fn()
     }
   }
 }))
@@ -59,7 +62,7 @@ describe('proxyWasteMovementBackend through the server', () => {
   const organisationId = 'd829f66d-857f-401d-b5e9-5061b7dbb29d'
 
   beforeAll(async () => {
-    config.set('featureFlags.apiVersionsEnabled', 'beta-1,beta-2')
+    config.set('featureFlags.apiVersionsEnabled', 'beta-1,beta-2,beta-3')
     server = await createServer()
   })
 
@@ -107,6 +110,52 @@ describe('proxyWasteMovementBackend through the server', () => {
       )
     }
   )
+
+  it.each([
+    '/beta-3/movements',
+    '/beta-3/movements/26S8EYDJ/collection',
+    '/beta-3/deliveries',
+    '/beta-3/deliveries/25KMT4Z9/receipt',
+    '/beta-3/receipts'
+  ])(
+    'POST %s goes to waste-movement-api with the organisation for the x-api-code header',
+    async (url) => {
+      httpClients.wasteOrganisation.get.mockResolvedValue({
+        payload: { defraCustomerOrganisationId: organisationId }
+      })
+      httpClients.wasteMovementApi.post.mockResolvedValue({
+        statusCode: HTTP_STATUS.CREATED,
+        payload: {}
+      })
+      const payload = { some: 'payload' }
+
+      const { statusCode } = await server.inject({
+        method: 'POST',
+        url,
+        payload,
+        headers: { [API_CODE_HEADER]: apiCode }
+      })
+
+      expect(statusCode).toEqual(HTTP_STATUS.CREATED)
+      expect(httpClients.wasteMovementApi.post).toHaveBeenCalledWith(
+        url,
+        payload,
+        { [ORGANISATION_ID_HEADER]: organisationId }
+      )
+      expect(httpClients.wasteMovement.post).not.toHaveBeenCalled()
+    }
+  )
+
+  it('POST /beta-3/movements returns 401 without calling waste-movement-api when the x-api-code header is missing', async () => {
+    const { statusCode } = await server.inject({
+      method: 'POST',
+      url: '/beta-3/movements',
+      payload: { apiCode }
+    })
+
+    expect(statusCode).toEqual(HTTP_STATUS.UNAUTHORIZED)
+    expect(httpClients.wasteMovementApi.post).not.toHaveBeenCalled()
+  })
 
   it('POST /beta-2/movements forwards the organisation for an API code in the x-api-code header', async () => {
     httpClients.wasteOrganisation.get.mockResolvedValue({
