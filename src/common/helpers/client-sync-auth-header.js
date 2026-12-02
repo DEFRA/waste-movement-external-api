@@ -33,10 +33,16 @@ export async function clientSyncAuthHeader() {
   tokenProvider ??= new WebIdentityTokenProvider({
     audience: [audience],
     earlyRefreshMs,
-    // Short timeouts, as requests needing a client name wait on the token, and
-    // the HTTP client's timeout doesn't cover this call
+    // Gives up after two 3-second attempts, as requests needing a client name
+    // wait on the token, and the HTTP client's timeout doesn't cover this call.
+    // Without throwOnRequestTimeout, the SDK only logs a warning and waits on
     stsClient: new STSClient({
-      requestHandler: { requestTimeout: 3000, connectionTimeout: 1000 }
+      maxAttempts: 2,
+      requestHandler: {
+        requestTimeout: 3000,
+        connectionTimeout: 1000,
+        throwOnRequestTimeout: true
+      }
     })
   })
   logger ??= (await import('./logging/logger.js')).createLogger()

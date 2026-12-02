@@ -1,3 +1,5 @@
+import { createServer } from 'node:net'
+import { GetWebIdentityTokenCommand } from '@aws-sdk/client-sts'
 const mockGetCredentials = jest.fn()
 
 jest.mock('@defra/hapi-auth-oidc', () => ({
@@ -51,7 +53,8 @@ describe('#clientSyncAuthHeader', () => {
       ).resolves.toEqual(
         expect.objectContaining({
           requestTimeout: 3000,
-          connectionTimeout: 1000
+          connectionTimeout: 1000,
+          throwOnRequestTimeout: true
         })
       )
     })
@@ -71,5 +74,61 @@ describe('#clientSyncAuthHeader', () => {
         'Failed to get an STS token for DWT Client Sync'
       )
     })
+  })
+
+  describe('with an STS that never answers', () => {
+    let server
+    let sockets
+    const saved = {}
+    const env = {
+      AWS_ENDPOINT_URL_STS: '',
+      AWS_REGION: 'eu-west-2',
+      AWS_ACCESS_KEY_ID: 'test',
+      AWS_SECRET_ACCESS_KEY: 'test'
+    }
+
+    beforeEach(async () => {
+      // Accepts connections but never answers, like a hung STS
+      sockets = []
+      server = createServer((socket) => sockets.push(socket))
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+      env.AWS_ENDPOINT_URL_STS = `http://127.0.0.1:${server.address().port}`
+      Object.entries(env).forEach(([key, value]) => {
+        saved[key] = process.env[key]
+        process.env[key] = value
+      })
+    })
+
+    afterEach(async () => {
+      Object.keys(env).forEach((key) => {
+        if (saved[key] === undefined) {
+          delete process.env[key]
+        } else {
+          process.env[key] = saved[key]
+        }
+      })
+      sockets.forEach((socket) => socket.destroy())
+      await new Promise((resolve) => server.close(resolve))
+    })
+
+    it('should give up after two attempts rather than hold up requests', async () => {
+      config.set('clientSyncAuth.stsAudience', 'dwt-client-sync')
+      await clientSyncAuthHeader().catch(() => {})
+
+      const [{ stsClient }] = WebIdentityTokenProvider.mock.calls[0]
+      const startedAt = Date.now()
+
+      await expect(
+        stsClient.send(
+          new GetWebIdentityTokenCommand({
+            Audience: ['dwt-client-sync'],
+            SigningAlgorithm: 'RS256'
+          })
+        )
+      ).rejects.toThrow()
+
+      expect(Date.now() - startedAt).toBeLessThan(8000)
+      expect(sockets).toHaveLength(2)
+    }, 15000)
   })
 })
